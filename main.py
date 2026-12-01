@@ -1,3 +1,4 @@
+import json
 import random
 from typing import Self
 
@@ -45,6 +46,35 @@ class Task:
         self.element.kill()
         self.delete_button.kill()
         Task.instances -= 1
+
+    def serialize(self) -> dict:
+        return {
+                "element": {
+                    "type": "checkbox",
+                    "relative_rect": {
+                        "x": self.element.relative_rect.x,
+                        "y": self.element.relative_rect.y,
+                        "w": self.element.relative_rect.w,
+                        "h": self.element.relative_rect.h
+                    },
+                    "text": self.element.text,
+                    "tool_tip_text": self.element.tool_tip_text,
+                },
+                "delete_button": {
+                    "type": "button",
+                    "relative_rect": {
+                        "x": self.delete_button.relative_rect.x,
+                        "y": self.delete_button.relative_rect.y,
+                        "w": self.delete_button.relative_rect.w,
+                        "h": self.delete_button.relative_rect.h
+                    },
+                    "text": self.delete_button.text,
+                }
+            }
+
+    @staticmethod
+    def deserialize():
+        ...
 
     @staticmethod
     def is_valid(task: str, task_list: list[Self]) -> bool:
