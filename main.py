@@ -1,0 +1,113 @@
+import random
+from typing import Self
+
+import pygame
+import pygame_gui
+
+pygame.init()
+
+pygame.display.set_caption("Task Manager")
+window_surface = pygame.display.set_mode((800, 600))
+
+background = pygame.Surface((800, 600))
+background.fill((40, 40, 40))
+
+font = pygame.font.SysFont(pygame.font.get_default_font(), 50, bold=True)
+
+manager = pygame_gui.UIManager((800, 600))
+
+clock = pygame.time.Clock()
+
+is_running = True
+
+
+class Task:
+    instances = 0
+
+    def __init__(self, text: str):
+        self.element = pygame_gui.elements.UICheckBox(
+            relative_rect=pygame.Rect((200, 200 + (Task.instances * 40)), (25, 25)),
+            text=text,
+            tool_tip_text="Toggle Done",
+            initial_state=random.choice([True, False]),
+            manager=manager,
+        )
+        self.delete_button = pygame_gui.elements.UIButton(
+            relative_rect=pygame.Rect(
+                (self.element.rect.left - 30, self.element.rect.y), (25, 25)
+            ),
+            text="x",
+            manager=manager,
+        )
+        Task.instances += 1
+
+    def remove(self):
+        self.element.kill()
+        self.delete_button.kill()
+        Task.instances -= 1
+
+    @staticmethod
+    def is_valid(task: str, task_list: list[Self]) -> bool:
+        """
+        Determine if a task meets a set validation criteria.
+        """
+
+        for i in task_list:
+            if i.element.text == task:
+                return False
+
+        if len(task) < 1:
+            return False
+
+        return True
+
+
+sample_tasks = ["Walk the dog", "Mow the lawn", "Bring back the milk"]
+tasks = [Task(random.choice(sample_tasks))]
+
+new_task_textbox = pygame_gui.elements.UITextEntryLine(
+    relative_rect=pygame.Rect((250, 500), (300, 45)),
+    initial_text=random.choice(sample_tasks),
+)
+
+while is_running:
+    time_delta = clock.tick(60) / 1000.0
+
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            is_running = False
+
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_RETURN and Task.is_valid(
+                new_task_textbox.get_text(), tasks
+            ):
+                new_task = Task(new_task_textbox.get_text())
+
+                tasks.append(new_task)
+                new_task_textbox.clear()
+
+        if event.type == pygame_gui.UI_BUTTON_PRESSED:
+            for task in tasks:
+                _t = task
+                if event.ui_element == task.element:
+                    print("task")
+                if event.ui_element == task.delete_button:
+                    task.remove()
+                    tasks.remove(task)
+
+                    # shuffle the tasks up
+                    for _task in tasks:
+                        if _t.element.rect.y < _task.element.rect.y:
+                            x1, y1 = _task.element.get_abs_rect().topleft
+                            x2, y2 = _task.delete_button.get_abs_rect().topleft
+                            _task.element.set_position((x1, y1 - 40))
+                            _task.delete_button.set_position((x2, y2 - 40))
+
+        manager.process_events(event)
+
+    manager.update(time_delta)
+
+    window_surface.blit(background, (0, 0))
+    manager.draw_ui(window_surface)
+
+    pygame.display.update()
