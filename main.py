@@ -13,19 +13,24 @@ window_surface = pygame.display.set_mode((800, 600))
 background = pygame.Surface((800, 600))
 background.fill((40, 40, 40))
 
+HILITE = "#FFFFFF"
+
 font = pygame.font.SysFont(pygame.font.get_default_font(), 50, bold=True)
 
-manager = pygame_gui.UIManager((800, 600))
+theme = json.load(open("theme.json"))
+manager = pygame_gui.UIManager((800, 600), theme)
 
 clock = pygame.time.Clock()
 
 is_running = True
+mx, my = 0, 0
 
 
 class Task:
     instances = 0
 
     def __init__(self, text: str):
+        self.selected = False
         self.element = pygame_gui.elements.UICheckBox(
             relative_rect=pygame.Rect((200, 200 + (Task.instances * 40)), (25, 25)),
             text=text,
@@ -40,6 +45,7 @@ class Task:
             text="x",
             manager=manager,
         )
+        self.normal_colour = theme["check_box.label"]["colours"]["normal_text"]
         Task.instances += 1
 
     def remove(self):
@@ -76,6 +82,28 @@ class Task:
     def deserialize():
         ...
 
+    def rename(self, value: str):
+        """
+        Rename a task that is selected.
+        """
+
+        # safety buffer, not really used actually...
+        if not self.selected:
+            return
+
+        self.element.set_text(value)
+        self.set_selected(False)
+
+    def set_selected(self, value: bool):
+        """
+        Select task and trigger highlight (#1)
+        """
+
+        self.selected = value
+        label = self.element.text_label
+        label.text_colour = HILITE if value else self.normal_colour
+        label.rebuild()
+
     @staticmethod
     def is_valid(task: str, task_list: list[Self]) -> bool:
         """
@@ -107,24 +135,34 @@ while is_running:
         if event.type == pygame.QUIT:
             is_running = False
 
-        if event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_RETURN and Task.is_valid(
-                new_task_textbox.get_text(), tasks
-            ):
-                new_task = Task(new_task_textbox.get_text())
+        if event.type == pygame.MOUSEMOTION:
+            mx, my = pygame.mouse.get_pos()
 
-                tasks.append(new_task)
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            for task in tasks:
+                if task.element.text_label.rect.collidepoint(event.pos):
+                    new_state = not task.selected
+                    for t in tasks:
+                        t.set_selected(False)
+                    task.set_selected(new_state)
+                    break
+
+        if event.type == pygame.KEYDOWN:
+            text = new_task_textbox.get_text()
+            if event.key == pygame.K_RETURN and Task.is_valid(text, tasks):
+                selected = next((t for t in tasks if t.selected), None)
+                if selected:
+                    selected.rename(text)
+                else:
+                    tasks.append(Task(text))
                 new_task_textbox.clear()
 
         if event.type == pygame_gui.UI_BUTTON_PRESSED:
-            for task in tasks:
+            for task in tasks[:]:
                 _t = task
-                if event.ui_element == task.element:
-                    print("task")
                 if event.ui_element == task.delete_button:
                     task.remove()
                     tasks.remove(task)
-
                     # shuffle the tasks up
                     for _task in tasks:
                         if _t.element.rect.y < _task.element.rect.y:
